@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UREP — Seguimiento de Incidencias</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#1B2A4A;
+    --navy-dark:#10192E;
+    --teal:#0D7377;
+    --teal-light:#14A085;
+    --bg:#F5F7FA;
+    --card:#FFFFFF;
+    --border:#D9DEE8;
+    --text:#1A1A2E;
+    --text-soft:#6B7280;
+
+    --c-glpi-ticket-bg:#D1ECF1;     --c-glpi-ticket-fg:#0C4A52;
+    --c-glpi-pendiente-bg:#EDE7F6;  --c-glpi-pendiente-fg:#4A148C;
+    --c-glpi-error-bg:#F8D7DA;      --c-glpi-error-fg:#7B0000;
+    --c-glpi-resuelto-bg:#FFE0B2;   --c-glpi-resuelto-fg:#E65100;
+    --c-glpi-confirmado-bg:#C8E6C9; --c-glpi-confirmado-fg:#1B5E20;
+    --c-glpi-cerrado-bg:#ECEFF1;    --c-glpi-cerrado-fg:#37474F;
+    --c-glpi-vencido-bg:#FFCDD2;    --c-glpi-vencido-fg:#B71C1C;
+
+    --c-alim-solicitado-bg:#FFF9C4; --c-alim-solicitado-fg:#7B5800;
+    --c-alim-aprobado-bg:#C8E6C9;   --c-alim-aprobado-fg:#1B5E20;
+    --c-alim-cambios-bg:#BBDEFB;    --c-alim-cambios-fg:#0D47A1;
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Montserrat',sans-serif; background:var(--bg); color:var(--text);
+  }
+  header{
+    background:linear-gradient(135deg,var(--navy) 0%, var(--navy-dark) 100%);
+    color:#fff; padding:28px 20px 24px; text-align:center;
+  }
+  header h1{margin:0 0 4px; font-size:22px; font-weight:800; letter-spacing:.3px;}
+  header p{margin:0; font-size:13px; opacity:.8; font-weight:500;}
+
+  .container{max-width:920px; margin:0 auto; padding:20px 16px 60px;}
+
+  .search-panel{
+    background:var(--card); border-radius:14px; padding:18px; margin-top:-30px;
+    box-shadow:0 6px 24px rgba(27,42,74,0.12); position:relative; z-index:2;
+  }
+  .search-tabs{display:flex; gap:8px; margin-bottom:14px;}
+  .tab-btn{
+    flex:1; padding:10px 8px; border-radius:10px; border:1px solid var(--border);
+    background:#fff; font-family:inherit; font-weight:600; font-size:13px;
+    color:var(--text-soft); cursor:pointer; transition:.15s;
+  }
+  .tab-btn.active{background:var(--teal); color:#fff; border-color:var(--teal);}
+  .search-field{display:none;}
+  .search-field.active{display:block;}
+  .search-field input{
+    width:100%; padding:12px 14px; border-radius:10px; border:1.5px solid var(--border);
+    font-family:inherit; font-size:14px; outline:none; transition:.15s;
+  }
+  .search-field input:focus{border-color:var(--teal); box-shadow:0 0 0 3px rgba(13,115,119,0.12);}
+  .hint{font-size:11.5px; color:var(--text-soft); margin-top:6px;}
+
+  .summary{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:18px 0;}
+  .summary .card{
+    background:var(--card); border-radius:12px; padding:14px 8px; text-align:center;
+    border:1px solid var(--border);
+  }
+  .summary .num{font-size:24px; font-weight:800; color:var(--navy);}
+  .summary .lbl{font-size:10.5px; color:var(--text-soft); font-weight:600; text-transform:uppercase; letter-spacing:.3px;}
+
+  .analista-banner{
+    background:var(--teal); color:#fff; padding:12px 16px; border-radius:12px;
+    font-weight:700; font-size:15px; margin:14px 0; display:flex; align-items:center; gap:10px;
+  }
+  .analista-banner .avatar{
+    width:30px; height:30px; border-radius:50%; background:rgba(255,255,255,.25);
+    display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800;
+  }
+
+  .results{margin-top:8px;}
+  .case-card{
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:16px; margin-bottom:12px; animation:fadeIn .25s ease;
+  }
+  @keyframes fadeIn{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);}}
+
+  .case-top{display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;}
+  .case-inc{font-weight:800; font-size:14px; color:var(--navy);}
+  .case-tipo{font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:6px; white-space:nowrap;}
+  .tipo-glpi{background:#E3F2FD; color:#0D47A1;}
+  .tipo-alim{background:#FFF3E0; color:#E65100;}
+
+  .case-desc{font-size:12.5px; color:var(--text-soft); margin-bottom:10px; line-height:1.4;}
+
+  .case-meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+  .badge{
+    font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:8px;
+  }
+  .badge-dias{background:var(--bg); color:var(--text-soft); border:1px solid var(--border);}
+  .badge-ticket{background:var(--bg); color:var(--navy); border:1px solid var(--border); font-family:monospace;}
+
+  .alerta-ok{color:#1B5E20;}
+  .alerta-warn{color:#E65100;}
+  .alerta-bad{color:#B71C1C;}
+
+  .empty{
+    text-align:center; padding:50px 20px; color:var(--text-soft);
+  }
+  .empty .icon{font-size:40px; margin-bottom:10px;}
+
+  footer{text-align:center; padding:18px; font-size:11px; color:var(--text-soft);}
+
+  @media (max-width:480px){
+    .summary{grid-template-columns:repeat(3,1fr); gap:8px;}
+    .summary .num{font-size:20px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🗂 UREP — Seguimiento de Incidencias</h1>
+  <p>Consulta el estado de tus solicitudes en tiempo real</p>
+</header>
+
+<div class="container">
+
+  <div class="search-panel">
+    <div class="search-tabs">
+      <button class="tab-btn active" id="tabInc" onclick="cambiarTab('inc')">🔍 Buscar por INC</button>
+      <button class="tab-btn" id="tabAnalista" onclick="cambiarTab('analista')">👤 Mis casos</button>
+    </div>
+
+    <div class="search-field active" id="fieldInc">
+      <input type="text" id="inputInc" placeholder="Ej. INC-20260625-1405" oninput="buscarPorINC()">
+      <div class="hint">Escribe el código completo o parte de él</div>
+    </div>
+
+    <div class="search-field" id="fieldAnalista">
+      <input type="text" list="listaAnalistas" id="inputAnalista" placeholder="Escribe tu correo o nombre..." oninput="buscarPorAnalista()">
+      <datalist id="listaAnalistas"></datalist>
+      <div class="hint">Empieza a escribir tu correo institucional</div>
+    </div>
+  </div>
+
+  <div id="analistaBanner"></div>
+  <div class="summary" id="summary" style="display:none;"></div>
+  <div class="results" id="resultados">
+    <div class="empty">
+      <div class="icon">📭</div>
+      <div>Busca un código INC o tu correo para ver tus casos</div>
+    </div>
+  </div>
+
+</div>
+
+<footer id="footer">Cargando datos...</footer>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════
+// CONFIGURACIÓN — reemplaza estos links por los de tus Sheets publicados
+// Archivo → Compartir → Publicar en la web → elige la hoja → formato CSV
+// ══════════════════════════════════════════════════════════════════════════
+const MIS_CASOS_CSV_URL = "https://docs.google.com/spreadsheets/d/1sbFf6VNGVKPu15YrN5Q_ZxFqH3cxvpox1WmvW6bHIGQ/export?format=csv&gid=623154681";
+const ALIMENTOS_CSV_URL = "https://docs.google.com/spreadsheets/d/1sbFf6VNGVKPu15YrN5Q_ZxFqH3cxvpox1WmvW6bHIGQ/export?format=csv&gid=1723859305";
+
+// Overrides manuales de nombres (para acentos/ñ que el formato automático no logra)
+const NOMBRES_OVERRIDE = {
+  "sara.magana@srs.gob.sv": "Sara Magaña",
+  "karla.guerrero@srs.gob.sv": "Karla Guerrero",
+  "walter.vega@srs.gob.sv": "Walter Vega",
+  "gabriela.pineda@srs.gob.sv": "Gabriela Pineda",
+};
+
+let DATA_GLPI = [];
+let DATA_ALIM = [];
+
+// ── PARSER CSV (soporta comillas, comas y saltos de línea dentro de celdas) ─
+function parseCSV(text) {
+  const rows = [];
+  let row = [], field = "", inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i+1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += c;
+    } else {
+      if (c === '"') inQuotes = true;
+      else if (c === ',') { row.push(field); field = ""; }
+      else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ""; }
+      else if (c === '\r') { /* ignorar */ }
+      else field += c;
+    }
+  }
+  if (field.length || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+function formatearNombre(email) {
+  if (!email) return "";
+  email = email.trim().toLowerCase();
+  if (NOMBRES_OVERRIDE[email]) return NOMBRES_OVERRIDE[email];
+  const local = email.split("@")[0];
+  return local.split(".").map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(" ");
+}
+
+function alertaClase(alerta) {
+  if (!alerta) return "alerta-ok";
+  if (alerta.indexOf("🔴") !== -1) return "alerta-bad";
+  if (alerta.indexOf("🟡") !== -1) return "alerta-warn";
+  return "alerta-ok";
+}
+
+// ── CARGA DE DATOS ──────────────────────────────────────────────────────────
+async function cargarDatos() {
+  try {
+    const [casosResp, alimResp] = await Promise.all([
+      fetch(MIS_CASOS_CSV_URL),
+      fetch(ALIMENTOS_CSV_URL)
+    ]);
+    const casosText = await casosResp.text();
+    const alimText  = await alimResp.text();
+
+    const casosRows = parseCSV(casosText).slice(4);  // saltar banner + encabezado
+    const alimRows  = parseCSV(alimText).slice(4);
+
+    DATA_GLPI = casosRows
+      .filter(r => r[1] && r[1].trim() !== "")
+      .map(r => ({
+        inc: (r[1] || "").trim(),
+        fechaRec: r[2] || "",
+        analista: (r[3] || "").trim(),
+        asunto: r[4] || "",
+        ticket: r[5] || "",
+        estado: r[6] || "",
+        mov: r[7] || "",
+        dias: r[8] || "",
+        alerta: r[9] || "",
+        fechaResuelto: r[10] || "",
+        cierre: r[12] || "",
+        tipo: "glpi"
+      }));
+
+    DATA_ALIM = alimRows
+      .filter(r => r[1] && r[1].trim() !== "")
+      .map(r => ({
+        inc: (r[1] || "").trim(),
+        solicitudes: r[2] || "",
+        fechaRec: r[3] || "",
+        analista: (r[4] || "").trim(),
+        estado: r[5] || "",
+        fechaVB: r[6] || "",
+        tipo: "alim"
+      }));
+
+    poblarListaAnalistas();
+    document.getElementById("footer").textContent =
+      "Actualizado: " + new Date().toLocaleString("es-SV") + " · Los datos pueden tardar unos minutos en reflejar cambios recientes";
+  } catch (err) {
+    document.getElementById("footer").textContent = "⚠️ No se pudieron cargar los datos. Verifica tu conexión.";
+    console.error(err);
+  }
+}
+
+function poblarListaAnalistas() {
+  const set = new Set();
+  DATA_GLPI.forEach(d => { if (d.analista) set.add(d.analista.toLowerCase()); });
+  DATA_ALIM.forEach(d => { if (d.analista) set.add(d.analista.toLowerCase()); });
+
+  const datalist = document.getElementById("listaAnalistas");
+  datalist.innerHTML = "";
+  Array.from(set).sort().forEach(email => {
+    const opt = document.createElement("option");
+    opt.value = email;
+    opt.label = formatearNombre(email);
+    datalist.appendChild(opt);
+  });
+}
+
+// ── TABS ─────────────────────────────────────────────────────────────────
+function cambiarTab(tab) {
+  document.getElementById("tabInc").classList.toggle("active", tab === "inc");
+  document.getElementById("tabAnalista").classList.toggle("active", tab === "analista");
+  document.getElementById("fieldInc").classList.toggle("active", tab === "inc");
+  document.getElementById("fieldAnalista").classList.toggle("active", tab === "analista");
+  document.getElementById("analistaBanner").innerHTML = "";
+  document.getElementById("summary").style.display = "none";
+  mostrarVacio();
+}
+
+function mostrarVacio(msg) {
+  document.getElementById("resultados").innerHTML =
+    `<div class="empty"><div class="icon">📭</div><div>${msg || "Busca un código INC o tu correo para ver tus casos"}</div></div>`;
+}
+
+// ── BÚSQUEDA POR INC ────────────────────────────────────────────────────────
+function buscarPorINC() {
+  const q = document.getElementById("inputInc").value.trim().toUpperCase();
+  document.getElementById("summary").style.display = "none";
+  document.getElementById("analistaBanner").innerHTML = "";
+
+  if (!q) { mostrarVacio(); return; }
+
+  const glpi = DATA_GLPI.filter(d => d.inc.toUpperCase().indexOf(q) !== -1);
+  const alim = DATA_ALIM.filter(d => d.inc.toUpperCase().indexOf(q) !== -1);
+
+  renderResultados(glpi, alim, "No se encontró ningún caso con ese código INC");
+}
+
+// ── BÚSQUEDA POR ANALISTA ───────────────────────────────────────────────────
+function buscarPorAnalista() {
+  const q = document.getElementById("inputAnalista").value.trim().toLowerCase();
+  if (!q) {
+    document.getElementById("analistaBanner").innerHTML = "";
+    document.getElementById("summary").style.display = "none";
+    mostrarVacio();
+    return;
+  }
+
+  const glpi = DATA_GLPI.filter(d => d.analista.toLowerCase().indexOf(q) !== -1);
+  const alim = DATA_ALIM.filter(d => d.analista.toLowerCase().indexOf(q) !== -1);
+
+  if (glpi.length === 0 && alim.length === 0) {
+    document.getElementById("analistaBanner").innerHTML = "";
+    document.getElementById("summary").style.display = "none";
+    mostrarVacio("No se encontraron casos para ese correo o nombre");
+    return;
+  }
+
+  const emailReal = (glpi[0] || alim[0]).analista;
+  const nombre = formatearNombre(emailReal);
+  const inicial = nombre.charAt(0).toUpperCase();
+
+  document.getElementById("analistaBanner").innerHTML =
+    `<div class="analista-banner"><div class="avatar">${inicial}</div> ${nombre}</div>`;
+
+  mostrarResumen(glpi, alim);
+  renderResultados(glpi, alim, "Sin casos");
+}
+
+function mostrarResumen(glpi, alim) {
+  const todos = [...glpi.map(d => d.estado), ...alim.map(d => d.estado)];
+  const activos = todos.filter(e =>
+    e !== "🏁 Cerrado" && e !== "🔴 Auto-cerrado (vencido)" && e !== ""
+  ).length;
+  const pendienteConfirm = glpi.filter(d => d.estado === "✅ Resuelto – Pendiente Confirmación").length;
+  const cerrados = todos.filter(e => e === "🏁 Cerrado").length;
+
+  document.getElementById("summary").style.display = "grid";
+  document.getElementById("summary").innerHTML = `
+    <div class="card"><div class="num">${activos}</div><div class="lbl">Activos</div></div>
+    <div class="card"><div class="num">${pendienteConfirm}</div><div class="lbl">Por confirmar</div></div>
+    <div class="card"><div class="num">${cerrados}</div><div class="lbl">Cerrados</div></div>
+  `;
+}
+
+// ── RENDER DE TARJETAS ──────────────────────────────────────────────────────
+function renderResultados(glpi, alim, msgVacio) {
+  if (glpi.length === 0 && alim.length === 0) {
+    mostrarVacio(msgVacio);
+    return;
+  }
+
+  let html = "";
+
+  glpi.forEach(d => {
+    html += `
+      <div class="case-card">
+        <div class="case-top">
+          <div class="case-inc">${d.inc}</div>
+          <div class="case-tipo tipo-glpi">🎫 GLPI</div>
+        </div>
+        <div class="case-desc">${escapeHTML(d.asunto)}</div>
+        <div class="case-meta">
+          <span class="badge" style="background:${colorEstadoGLPI(d.estado).bg}; color:${colorEstadoGLPI(d.estado).fg};">${d.estado}</span>
+          ${d.ticket ? `<span class="badge badge-ticket">${d.ticket}</span>` : ""}
+          ${d.dias !== "" ? `<span class="badge badge-dias ${alertaClase(d.alerta)}">${d.alerta || d.dias + ' días'}</span>` : ""}
+        </div>
+      </div>`;
+  });
+
+  alim.forEach(d => {
+    html += `
+      <div class="case-card">
+        <div class="case-top">
+          <div class="case-inc">${d.inc}</div>
+          <div class="case-tipo tipo-alim">🍽️ Alimentos</div>
+        </div>
+        <div class="case-desc">${escapeHTML(d.solicitudes)}</div>
+        <div class="case-meta">
+          <span class="badge" style="background:${colorEstadoAlim(d.estado).bg}; color:${colorEstadoAlim(d.estado).fg};">${d.estado}</span>
+          ${d.fechaVB ? `<span class="badge badge-dias">✅ VB: ${d.fechaVB}</span>` : ""}
+        </div>
+      </div>`;
+  });
+
+  document.getElementById("resultados").innerHTML = html;
+}
+
+function escapeHTML(s) {
+  return (s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function colorEstadoGLPI(estado) {
+  const map = {
+    "🎫 Ticket GLPI Asignado":              {bg:"var(--c-glpi-ticket-bg)",     fg:"var(--c-glpi-ticket-fg)"},
+    "🕐 Pendiente de Analista":             {bg:"var(--c-glpi-pendiente-bg)",  fg:"var(--c-glpi-pendiente-fg)"},
+    "⚠️ Error – Reenviado":                {bg:"var(--c-glpi-error-bg)",      fg:"var(--c-glpi-error-fg)"},
+    "✅ Resuelto – Pendiente Confirmación": {bg:"var(--c-glpi-resuelto-bg)",   fg:"var(--c-glpi-resuelto-fg)"},
+    "✅ Confirmado por Analista":           {bg:"var(--c-glpi-confirmado-bg)", fg:"var(--c-glpi-confirmado-fg)"},
+    "🏁 Cerrado":                           {bg:"var(--c-glpi-cerrado-bg)",    fg:"var(--c-glpi-cerrado-fg)"},
+    "🔴 Auto-cerrado (vencido)":            {bg:"var(--c-glpi-vencido-bg)",    fg:"var(--c-glpi-vencido-fg)"},
+  };
+  return map[estado] || {bg:"#eee", fg:"#333"};
+}
+
+function colorEstadoAlim(estado) {
+  const map = {
+    "📤 Visto Bueno Solicitado": {bg:"var(--c-alim-solicitado-bg)", fg:"var(--c-alim-solicitado-fg)"},
+    "✅ Visto Bueno Aprobado":   {bg:"var(--c-alim-aprobado-bg)",   fg:"var(--c-alim-aprobado-fg)"},
+    "🔧 Cambios Realizados":     {bg:"var(--c-alim-cambios-bg)",    fg:"#0D47A1"},
+    "🏁 Cerrado":                {bg:"var(--c-glpi-cerrado-bg)",    fg:"var(--c-glpi-cerrado-fg)"},
+  };
+  return map[estado] || {bg:"#eee", fg:"#333"};
+}
+
+cargarDatos();
+</script>
+
+</body>
+</html>
